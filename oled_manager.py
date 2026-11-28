@@ -8,7 +8,7 @@ import os
 import random
 import re
 from pathlib import Path
-from oled_ctl import clear, device, set_contrast
+from oled_ctl import clear, device
 from datetime import datetime
 
 # --- Config ---
@@ -109,7 +109,6 @@ INFO_TIME = config_int("info_time", 60, 1, 86400)
 SCREENSAVER_TIME = config_int("screensaver_time", 30, 1, 86400)
 NIGHT_OFF = config_time("night_off", "23:00")
 NIGHT_ON = config_time("night_on", "07:00")
-CONTRAST_DAY = config_int("contrast_day", 110, 0, 255)
 CONTRAST_NIGHT = config_int("contrast_night", 0, 0, 255)
 NIGHT_MODE = read_config("night_mode", "off")
 
@@ -117,11 +116,10 @@ NIGHT_MODE = read_config("night_mode", "off")
 current_screensaver = None
 
 def start_info(dim=False):
+    """Di giorno il contrasto è quello di kvmd-oled; di notte in dim si abbassa"""
     os.system(f"systemctl start {INFO_SERVICE} 2>/dev/null")
     if dim:
         dim_phase_start()
-    else:
-        set_contrast(CONTRAST_DAY)
 
 def stop_info():
     os.system(f"systemctl stop {INFO_SERVICE} 2>/dev/null")
@@ -222,7 +220,6 @@ def signal_handler(sig, frame):
     stop_info()
     stop_screensaver()
     remove_night_dropin()
-    set_contrast(CONTRAST_DAY)
     exit(0)
 
 def now_hhmm():

@@ -14,7 +14,3 @@ def device():
 def clear():
     """Pulisce lo schermo"""
     device().clear()
-
-def set_contrast(value: int):
-    """Imposta il contrasto, limitato a 0-255 (luma rifiuta il resto)"""
-    device().contrast(max(0, min(255, int(value))))

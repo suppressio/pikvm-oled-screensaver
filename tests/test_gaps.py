@@ -11,14 +11,13 @@ from tests.test_night import OledTestCase
 
 
 class MorningTest(OledTestCase):
-    def test_day_info_screen_gets_contrast_day(self):
+    def test_day_info_screen_is_not_dimmed(self):
         # The morning after a dim night is covered in three links: DimMainLoopTest (the next
         # cycle has dim=False), DimCycleTest.test_day_cycle_does_not_dim, and this test.
-        with mock.patch.object(oled_manager, "set_contrast") as set_contrast, \
-             mock.patch.object(oled_manager, "dim_phase_start") as dim_phase_start:
+        with mock.patch.object(oled_manager, "dim_phase_start") as dim_phase_start:
             oled_manager.start_info()
-        set_contrast.assert_called_once_with(oled_manager.CONTRAST_DAY)
         dim_phase_start.assert_not_called()
+        self.assertEqual(self.dev.calls, [])
 
 
 class DaemonReloadTest(DimTestCase):
@@ -38,12 +37,10 @@ class SignalHandlerTest(DimTestCase):
         with mock.patch.object(oled_manager, "stop_info", lambda: events.append("stop_info")), \
              mock.patch.object(oled_manager, "stop_screensaver", lambda: events.append("stop_screensaver")), \
              mock.patch.object(oled_manager, "remove_night_dropin", lambda: events.append("remove_dropin")), \
-             mock.patch.object(oled_manager, "set_contrast") as set_contrast, \
              mock.patch("builtins.exit", side_effect=SystemExit) as exit_:
             with self.assertRaises(SystemExit):
                 oled_manager.signal_handler(15, None)
         self.assertEqual(events, ["stop_info", "stop_screensaver", "remove_dropin"])
-        set_contrast.assert_called_once_with(oled_manager.CONTRAST_DAY)
         exit_.assert_called_once_with(0)
 
 
