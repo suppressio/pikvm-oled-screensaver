@@ -64,11 +64,17 @@ def stop_screensaver():
     # SIGTERM salta l'atexit di luma: senza clear() resta acceso l'ultimo frame
     clear()
 
+def minutes(hhmm):
+    """ "7:00" o "07:00" -> minuti dalla mezzanotte"""
+    h, m = hhmm.split(":")
+    return int(h) * 60 + int(m)
+
 def is_night(now, night_off, night_on):
-    """now, night_off, night_on come "HH:MM"; la notte inizia a night_off"""
-    if night_off <= night_on:
-        return night_off <= now < night_on
-    return now >= night_off or now < night_on
+    """Orari "H:MM"; la notte va da night_off a night_on, uguali = nessuna notte"""
+    now, off, on = minutes(now), minutes(night_off), minutes(night_on)
+    if off <= on:
+        return off <= now < on
+    return now >= off or now < on
 
 def enter_night():
     """Pulisce e spegne il display (contrasto 0 non basta: i pixel restano accesi)"""

@@ -57,6 +57,16 @@ class IsNightTest(unittest.TestCase):
         self.assertFalse(night("12:00", "01:00", "06:00"))
         self.assertFalse(night("00:30", "01:00", "06:00"))
 
+    def test_hours_without_leading_zero(self):
+        night = oled_manager.is_night
+        self.assertTrue(night("02:30", "23:00", "7:00"))
+        self.assertFalse(night("12:00", "23:00", "7:00"))
+        self.assertTrue(night("03:00", "1:00", "6:00"))
+
+    def test_same_time_means_no_night(self):
+        self.assertFalse(oled_manager.is_night("23:00", "23:00", "23:00"))
+        self.assertFalse(oled_manager.is_night("03:00", "23:00", "23:00"))
+
 
 class StopScreensaverTest(OledTestCase):
     def test_clears_the_last_frame(self):

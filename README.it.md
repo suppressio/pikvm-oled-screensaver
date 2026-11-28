@@ -34,7 +34,7 @@ File facoltativo `/etc/oled-screensaver.conf`, una `chiave = valore` per riga (`
 | `info_time` | `60` | secondi di schermata info di PiKVM |
 | `screensaver_time` | `30` | secondi di animazione |
 | `night_off` | `23:00` | inizio della notte |
-| `night_on` | `07:00` | fine della notte |
+| `night_on` | `07:00` | fine della notte (uguale a `night_off`: niente notte) |
 | `contrast_day` | `110` | contrasto di giorno (0–255) |
 | `<animazione>_rotate` | `0` | rotazione di una singola animazione, es. `rain_grid_rotate = 2` (0–3, passi di 90°) |
 
