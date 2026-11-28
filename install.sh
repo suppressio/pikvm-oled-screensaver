@@ -10,15 +10,14 @@ mkdir -p "$OLED_DIR/animations"
 echo "Copia dei file..."
 cp oled_ctl.py "$OLED_DIR/"
 cp oled_manager.py "$OLED_DIR/"
-cp animations/demo_opts.py "$OLED_DIR/animations/"
-# Proposta da provare sul PiKVM: demo_opts.py non è nel repository (lo scarica
-# il wget qui sotto), quindi con set -e la riga sopra ferma l'installazione su
-# un clone pulito; questa copia invece le animazioni incluse.
-# cp animations/*.py "$OLED_DIR/animations/"
+cp animations/*.py "$OLED_DIR/animations/"
 
-echo "Scarico demo_opts.py aggiornato da GitHub..."
+# demo_opts.py (helper dei luma examples) gira come root: scaricato da un commit
+# fisso, mai da un branch che può cambiare
+LUMA_EXAMPLES_COMMIT=12eab403bac1097757dea7eca5932ab801179ef1
+echo "Scarico demo_opts.py..."
 wget -q -O "$OLED_DIR/animations/demo_opts.py" \
-    https://raw.githubusercontent.com/sadotn/luma.oled.examples/master/examples/demo_opts.py
+    "https://raw.githubusercontent.com/sadotn/luma.oled.examples/$LUMA_EXAMPLES_COMMIT/examples/demo_opts.py"
 
 echo "Creazione systemd service..."
 cat <<EOF > "$SERVICE_FILE"
