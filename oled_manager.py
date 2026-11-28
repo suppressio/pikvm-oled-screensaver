@@ -15,6 +15,13 @@ CONFIG_FILE = "/etc/oled-screensaver.conf"
 ANIM_DIR = Path("/usr/share/kvmd-oled/animations")
 INFO_SERVICE = "kvmd-oled"
 BLACKLIST = ["demo_opts.py"]
+# Drop-in che di notte passa il contrasto a kvmd-oled ("zz": dopo gli override dell'utente)
+DROPIN = Path(f"/run/systemd/system/{INFO_SERVICE}.service.d/zz-oled-screensaver-night.conf")
+NIGHT_MODES = ("off", "dim")
+# Registri SSD130x: il solo contrasto abbassa poco, pre-charge e VCOMH scuriscono davvero
+DIM_PRECHARGE = 0x22
+DIM_VCOMH = 0x20
+DIM_DELAY = 3  # secondi: kvmd-oled e le animazioni all'avvio reinizializzano il display
 
 # --- Lettura config ---
 def read_config(key, default=None, section="general", path=CONFIG_FILE):
@@ -67,6 +74,10 @@ def check_config(path=CONFIG_FILE):
                 key = line.split("=", 1)[0].strip()
                 if key.endswith("_rotate"):
                     warnings.append(f"{path}: {key} is ignored, rotation now goes in [rotate] in degrees")
+                if key == "night_mode":
+                    value = line.split("=", 1)[1].strip()
+                    if value not in NIGHT_MODES:
+                        warnings.append(f"{path}: night_mode = {value} is not off or dim, using off")
     return warnings
 
 INFO_TIME = int(read_config("info_time", 60))
@@ -74,13 +85,19 @@ SCREENSAVER_TIME = int(read_config("screensaver_time", 30))
 NIGHT_OFF = read_config("night_off", "23:00")
 NIGHT_ON = read_config("night_on", "07:00")
 CONTRAST_DAY = int(read_config("contrast_day", 110))
+CONTRAST_NIGHT = int(read_config("contrast_night", 0))
+NIGHT_MODE = read_config("night_mode", "off")
 
 # --- Global screensaver process ---
 current_screensaver = None
 
-def start_info():
+def start_info(dim=False):
     os.system(f"systemctl start {INFO_SERVICE} 2>/dev/null")
-    fade(CONTRAST_DAY)
+    if dim:
+        time.sleep(DIM_DELAY)
+        apply_dim()
+    else:
+        fade(CONTRAST_DAY)
 
 def stop_info():
     os.system(f"systemctl stop {INFO_SERVICE} 2>/dev/null")
@@ -102,6 +119,45 @@ def stop_screensaver():
         current_screensaver = None
     # SIGTERM salta l'atexit di luma: senza clear() resta acceso l'ultimo frame
     clear()
+
+def apply_dim():
+    """Luminosità notturna: pre-charge e VCOMH bassi, poi contrast_night"""
+    d = device()
+    d.command(0xD9, DIM_PRECHARGE)
+    d.command(0xDB, DIM_VCOMH)
+    d.contrast(CONTRAST_NIGHT)
+
+def exec_start_argv(show_output):
+    """argv[] dall'output di `systemctl show -p ExecStart --value`"""
+    if "argv[]=" not in show_output:
+        return None
+    return show_output.split("argv[]=", 1)[1].split(" ;", 1)[0].strip()
+
+def systemctl_show_exec_start():
+    result = subprocess.run(
+        ["systemctl", "show", INFO_SERVICE, "-p", "ExecStart", "--value"],
+        capture_output=True, text=True,
+    )
+    return result.stdout
+
+def install_night_dropin(contrast):
+    """kvmd-oled reimposta il suo contrasto a ogni ridisegno: di notte gli si passa contrast_night"""
+    remove_night_dropin()  # l'ExecStart va letto senza il nostro drop-in
+    argv = exec_start_argv(systemctl_show_exec_start())
+    if not argv:
+        print(f"{INFO_SERVICE}: ExecStart not found, info screen keeps its contrast", flush=True)
+        return
+    DROPIN.parent.mkdir(parents=True, exist_ok=True)
+    DROPIN.write_text(
+        "[Service]\nExecStart=\n"
+        f"ExecStart={argv} --contrast {contrast} --low-contrast {contrast}\n"
+    )
+    os.system("systemctl daemon-reload")
+
+def remove_night_dropin():
+    if DROPIN.exists():
+        DROPIN.unlink()
+        os.system("systemctl daemon-reload")
 
 def minutes(hhmm):
     """ "7:00" o "07:00" -> minuti dalla mezzanotte"""
@@ -127,6 +183,7 @@ def leave_night():
 def signal_handler(sig, frame):
     stop_info()
     stop_screensaver()
+    remove_night_dropin()
     fade(CONTRAST_DAY)
     exit(0)
 
@@ -138,23 +195,35 @@ def main():
         print(warning, flush=True)
     signal.signal(signal.SIGINT, signal_handler)
     signal.signal(signal.SIGTERM, signal_handler)
+    dim = NIGHT_MODE == "dim"
+    remove_night_dropin()  # rimasto da un'uscita brusca durante la notte
     night = False
     while True:
         if is_night(now_hhmm(), NIGHT_OFF, NIGHT_ON):
             if not night:
-                enter_night()
+                if dim:
+                    stop_info()  # riparte con il drop-in
+                    install_night_dropin(CONTRAST_NIGHT)
+                else:
+                    enter_night()
                 night = True
-            time.sleep(60)
+            if dim:
+                run_cycle(dim=True)
+            else:
+                time.sleep(60)
             continue
         if night:
-            leave_night()
+            if dim:
+                remove_night_dropin()
+            else:
+                leave_night()
             night = False
         run_cycle()
 
-def run_cycle():
-    """Un giro di giorno: info KVM, poi uno screensaver a caso"""
+def run_cycle(dim=False):
+    """Un giro: info KVM, poi uno screensaver a caso; dim = luminosità notturna"""
     # Mostra info KVM
-    start_info()
+    start_info(dim)
     time.sleep(INFO_TIME)
     stop_info()
 
@@ -173,6 +242,9 @@ def run_cycle():
 
     # Lancia screensaver
     launch_screensaver(scr, rotate_val)
+    if dim:
+        time.sleep(DIM_DELAY)
+        apply_dim()
     time.sleep(SCREENSAVER_TIME)
     stop_screensaver()
 

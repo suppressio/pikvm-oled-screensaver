@@ -2,10 +2,10 @@
 
 # PiKVM OLED screensaver
 
-A screensaver for the small OLED display of a [PiKVM](https://pikvm.org): it alternates the usual PiKVM information screen with a random animation, so the same pixels are not lit all day, and turns the display off at night.
+A screensaver for the small OLED display of a [PiKVM](https://pikvm.org): it alternates the usual PiKVM information screen with a random animation, so the same pixels are not lit all day, and at night turns the display off or keeps the cycle going, very dimmed.
 
 - Alternates the PiKVM info screen (60 s) and a random animation (30 s); both times can be changed.
-- Night hours with the display off (by default from 23:00 to 07:00).
+- Night hours (by default from 23:00 to 07:00) with the display off, or with the usual cycle at night brightness.
 - Three animations included (bouncing squares, orbiting dots, rain grid); more can be downloaded from the [luma.oled examples](https://github.com/sadotn/luma.oled.examples).
 - Optional rotation per animation.
 
@@ -36,6 +36,10 @@ Optional file `/etc/oled-screensaver.conf`, one `key = value` per line (`#` for 
 | `night_off` | `23:00` | start of the night |
 | `night_on` | `07:00` | end of the night (same as `night_off`: no night) |
 | `contrast_day` | `110` | daytime contrast (0–255) |
+| `night_mode` | `off` | at night: `off` switches the display off, `dim` keeps the cycle going at night brightness |
+| `contrast_night` | `0` | night contrast with `night_mode = dim` (0–255) |
+
+With `night_mode = dim` the contrast alone dims an SSD130x display very little, so at night the program also lowers its pre-charge and VCOMH registers. The PiKVM info screen sets its own contrast at every redraw: at night `kvmd-oled` is restarted with `--contrast <contrast_night>` through a runtime drop-in in `/run/systemd/system/kvmd-oled.service.d/`, removed in the morning (and at every start of the service). It keeps the `ExecStart` you may have customised.
 
 These keys go at the top of the file or in a `[general]` section. The rotation of each animation goes in a `[rotate]` section, in degrees (`0`, `90`, `180`, `270`; anything else is logged and treated as `0`):
 
