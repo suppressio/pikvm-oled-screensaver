@@ -27,23 +27,31 @@ DIM_WINDOW = 6
 DIM_STEP = 0.5
 
 # --- Lettura config ---
-def read_config(key, default=None, section="general", path=CONFIG_FILE):
-    """Valore di key nella sezione; le chiavi prima di ogni sezione sono "general" """
+SECTIONS = ("general", "rotate")
+
+def parse_config(path=CONFIG_FILE):
+    """{sezione: {chiave: valore}}; le chiavi prima di ogni sezione sono "general",
+    a parità di chiave vale la prima"""
+    sections = {"general": {}}
     if not os.path.exists(path):
-        return default
+        return sections
     current = "general"
     with open(path, "r") as f:
         for line in f:
             line = line.strip()
             if line.startswith("[") and line.endswith("]"):
                 current = line[1:-1].strip().lower()
+                sections.setdefault(current, {})
                 continue
             if not line or line.startswith("#") or "=" not in line:
                 continue
             k, v = line.split("=", 1)
-            if current == section and k.strip() == key:
-                return v.strip()
-    return default
+            sections[current].setdefault(k.strip(), v.strip())
+    return sections
+
+def read_config(key, default=None, section="general", path=CONFIG_FILE):
+    """Valore di key nella sezione, o default"""
+    return parse_config(path).get(section, {}).get(key, default)
 
 def rotation(name, path=CONFIG_FILE):
     """Rotazione dell'animazione da [rotate] in gradi -> passo luma 0..3"""
@@ -57,30 +65,18 @@ def rotation(name, path=CONFIG_FILE):
         return 0
     return degrees // 90
 
-SECTIONS = ("general", "rotate")
-
 def check_config(path=CONFIG_FILE):
-    """Avvisi per le righe che il programma ignora: sezioni sconosciute, vecchio <nome>_rotate"""
+    """Avvisi per le righe che il programma ignora o non capisce"""
+    sections = parse_config(path)
     warnings = []
-    if not os.path.exists(path):
-        return warnings
-    current = "general"
-    with open(path, "r") as f:
-        for line in f:
-            line = line.strip()
-            if line.startswith("[") and line.endswith("]"):
-                current = line[1:-1].strip().lower()
-                if current not in SECTIONS:
-                    warnings.append(f"{path}: section [{current}] is ignored (use [general] or [rotate])")
-                continue
-            if current == "general" and "=" in line and not line.startswith("#"):
-                key = line.split("=", 1)[0].strip()
-                if key.endswith("_rotate"):
-                    warnings.append(f"{path}: {key} is ignored, rotation now goes in [rotate] in degrees")
-                if key == "night_mode":
-                    value = line.split("=", 1)[1].strip()
-                    if value not in NIGHT_MODES:
-                        warnings.append(f"{path}: night_mode = {value} is not off or dim, using off")
+    for key, value in sections["general"].items():
+        if key.endswith("_rotate"):
+            warnings.append(f"{path}: {key} is ignored, rotation now goes in [rotate] in degrees")
+        if key == "night_mode" and value not in NIGHT_MODES:
+            warnings.append(f"{path}: night_mode = {value} is not off or dim, using off")
+    for name in sections:
+        if name not in SECTIONS:
+            warnings.append(f"{path}: section [{name}] is ignored (use [general] or [rotate])")
     return warnings
 
 INFO_TIME = int(read_config("info_time", 60))
