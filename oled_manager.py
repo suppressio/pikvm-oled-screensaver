@@ -17,18 +17,35 @@ INFO_SERVICE = "kvmd-oled"
 BLACKLIST = ["demo_opts.py"]
 
 # --- Lettura config ---
-def read_config(key, default=None):
-    if not os.path.exists(CONFIG_FILE):
+def read_config(key, default=None, section="general", path=CONFIG_FILE):
+    """Valore di key nella sezione; le chiavi prima di ogni sezione sono "general" """
+    if not os.path.exists(path):
         return default
-    with open(CONFIG_FILE, "r") as f:
+    current = "general"
+    with open(path, "r") as f:
         for line in f:
             line = line.strip()
+            if line.startswith("[") and line.endswith("]"):
+                current = line[1:-1].strip()
+                continue
             if not line or line.startswith("#") or "=" not in line:
                 continue
             k, v = line.split("=", 1)
-            if k.strip() == key:
+            if current == section and k.strip() == key:
                 return v.strip()
     return default
+
+def rotation(name, path=CONFIG_FILE):
+    """Rotazione dell'animazione da [rotate] in gradi -> passo luma 0..3"""
+    value = read_config(name, "0", section="rotate", path=path)
+    try:
+        degrees = int(value)
+    except ValueError:
+        degrees = -1
+    if degrees not in (0, 90, 180, 270):
+        print(f"[rotate] {name} = {value}: use 0, 90, 180 or 270; using 0")
+        return 0
+    return degrees // 90
 
 INFO_TIME = int(read_config("info_time", 60))
 SCREENSAVER_TIME = int(read_config("screensaver_time", 30))
@@ -128,7 +145,7 @@ def run_cycle():
     scr = random.choice(scripts)
 
     # Rotazione opzionale
-    rotate_val = int(read_config(f"{scr.stem}_rotate", 0))
+    rotate_val = rotation(scr.stem)
 
     # Lancia screensaver
     launch_screensaver(scr, rotate_val)

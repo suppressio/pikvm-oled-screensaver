@@ -36,7 +36,16 @@ Optional file `/etc/oled-screensaver.conf`, one `key = value` per line (`#` for 
 | `night_off` | `23:00` | start of the night |
 | `night_on` | `07:00` | end of the night (same as `night_off`: no night) |
 | `contrast_day` | `110` | daytime contrast (0–255) |
-| `<animation>_rotate` | `0` | rotation of one animation, e.g. `rain_grid_rotate = 2` (0–3, steps of 90°) |
+
+These keys go at the top of the file or in a `[general]` section. The rotation of each animation goes in a `[rotate]` section, in degrees (`0`, `90`, `180`, `270`; anything else is logged and treated as `0`):
+
+```ini
+[general]
+night_off = 23:00
+
+[rotate]
+matrix = 180
+```
 
 The file is read when the service starts: `systemctl restart oled-manager` after a change.
 
