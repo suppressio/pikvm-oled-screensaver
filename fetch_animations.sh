@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -eo pipefail
 
 OLED_DIR="/usr/share/kvmd-oled/animations"
 # Le animazioni girano come root: sempre da un commit fisso, mai da un branch

@@ -16,5 +16,5 @@ def clear():
     device().clear()
 
 def set_contrast(value: int):
-    """Imposta il contrasto"""
-    device().contrast(int(value))
+    """Imposta il contrasto, limitato a 0-255 (luma rifiuta il resto)"""
+    device().contrast(max(0, min(255, int(value))))

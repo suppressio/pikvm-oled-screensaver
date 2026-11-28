@@ -25,9 +25,12 @@ class PinnedDownloadsTest(unittest.TestCase):
     def test_github_downloads_are_pinned_to_a_commit(self):
         for script in SCRIPTS:
             text = script.read_text()
-            self.assertNotIn("/master/", text, f"{script.name} downloads from a branch")
             self.assertNotIn("git clone", text, f"{script.name} clones a branch")
-            self.assertRegex(text, r"[0-9a-f]{40}", f"{script.name} has no pinned commit")
+            self.assertRegex(text, r"LUMA_EXAMPLES_COMMIT=[0-9a-f]{40}\n")
+            urls = re.findall(r"https://(?:raw\.githubusercontent|codeload\.github)\.com/\S+", text)
+            self.assertTrue(urls, f"{script.name}: no download found")
+            for url in urls:
+                self.assertIn("$LUMA_EXAMPLES_COMMIT", url, f"{script.name}: {url} is not pinned")
 
 
 if __name__ == "__main__":
