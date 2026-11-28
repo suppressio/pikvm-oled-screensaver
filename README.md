@@ -27,7 +27,7 @@ To add more animations (`rw` first): `./fetch_animations.sh` asks whether to dow
 
 ## Configuration
 
-Optional file `/etc/oled-screensaver.conf`, one `key = value` per line (`#` for comments). Missing keys keep their default.
+Optional file `/etc/oled-screensaver.conf`, one `key = value` per line (`#` for comments, also at the end of a line). Missing keys keep their default; an invalid value is reported in the journal at start-up and the default is used.
 
 | Key | Default | Meaning |
 |---|---|---|

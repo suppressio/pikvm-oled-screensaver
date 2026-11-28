@@ -27,7 +27,7 @@ Per aggiungere altre animazioni (prima `rw`): `./fetch_animations.sh` chiede se 
 
 ## Configurazione
 
-File facoltativo `/etc/oled-screensaver.conf`, una `chiave = valore` per riga (`#` per i commenti). Le chiavi assenti mantengono il default.
+File facoltativo `/etc/oled-screensaver.conf`, una `chiave = valore` per riga (`#` per i commenti, anche in fondo alla riga). Le chiavi assenti mantengono il default; un valore non valido viene segnalato nel journal all'avvio e si usa il default.
 
 | Chiave | Default | Significato |
 |---|---|---|
