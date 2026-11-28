@@ -1,9 +1,11 @@
 #!/bin/bash
-set -e
+set -eo pipefail
 
 OLED_DIR="/usr/share/kvmd-oled/animations"
-GITHUB_REPO="https://github.com/sadotn/luma.oled.examples"
-RAW_BASE="https://raw.githubusercontent.com/sadotn/luma.oled.examples/master/examples"
+# Le animazioni girano come root: sempre da un commit fisso, mai da un branch
+LUMA_EXAMPLES_COMMIT=12eab403bac1097757dea7eca5932ab801179ef1
+RAW_BASE="https://raw.githubusercontent.com/sadotn/luma.oled.examples/$LUMA_EXAMPLES_COMMIT/examples"
+TARBALL="https://codeload.github.com/sadotn/luma.oled.examples/tar.gz/$LUMA_EXAMPLES_COMMIT"
 
 mkdir -p "$OLED_DIR"
 
@@ -23,7 +25,7 @@ if [ "$CHOICE" == "1" ]; then
 elif [ "$CHOICE" == "2" ]; then
     echo "Scarico tutte le demo (anche sottocartelle)..."
     TMPDIR=$(mktemp -d)
-    git clone --depth 1 "$GITHUB_REPO" "$TMPDIR"
+    wget -q -O - "$TARBALL" | tar -xz -C "$TMPDIR" --strip-components=1
     rsync -a --exclude demo_opts.py "$TMPDIR/examples/" "$OLED_DIR/"
     rm -rf "$TMPDIR"
 else

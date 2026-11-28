@@ -6,8 +6,9 @@ import time
 import signal
 import os
 import random
+import re
 from pathlib import Path
-from oled_ctl import clear, device, fade
+from oled_ctl import clear, device
 from datetime import datetime
 
 # --- Config ---
@@ -27,22 +28,55 @@ DIM_WINDOW = 6
 DIM_STEP = 0.5
 
 # --- Lettura config ---
-def read_config(key, default=None, section="general", path=CONFIG_FILE):
-    """Valore di key nella sezione; le chiavi prima di ogni sezione sono "general" """
+SECTIONS = ("general", "rotate")
+
+def parse_config(path=CONFIG_FILE):
+    """{sezione: {chiave: valore}}; le chiavi prima di ogni sezione sono "general",
+    a parità di chiave vale la prima"""
+    sections = {"general": {}}
     if not os.path.exists(path):
-        return default
+        return sections
     current = "general"
     with open(path, "r") as f:
         for line in f:
-            line = line.strip()
+            # commento in fondo alla riga: "15  # secondi", "[rotate]  # gradi"
+            line = re.split(r"\s#", line.strip(), maxsplit=1)[0].strip()
             if line.startswith("[") and line.endswith("]"):
                 current = line[1:-1].strip().lower()
+                sections.setdefault(current, {})
                 continue
             if not line or line.startswith("#") or "=" not in line:
                 continue
             k, v = line.split("=", 1)
-            if current == section and k.strip() == key:
-                return v.strip()
+            sections[current].setdefault(k.strip(), v.strip())
+    return sections
+
+def read_config(key, default=None, section="general", path=CONFIG_FILE):
+    """Valore di key nella sezione, o default"""
+    return parse_config(path).get(section, {}).get(key, default)
+
+def config_int(key, default, lo, hi, path=CONFIG_FILE):
+    """Intero fra lo e hi; un valore non valido va nel log e vale il default"""
+    value = read_config(key, None, path=path)
+    if value is None:
+        return default
+    try:
+        number = int(value)
+    except ValueError:
+        number = None
+    if number is None or not lo <= number <= hi:
+        print(f"{key} = {value}: use a number from {lo} to {hi}; using {default}", flush=True)
+        return default
+    return number
+
+def config_time(key, default, path=CONFIG_FILE):
+    """Orario "H:MM"; un valore non valido va nel log e vale il default"""
+    value = read_config(key, None, path=path)
+    if value is None:
+        return default
+    if re.fullmatch(r"([01]?[0-9]|2[0-3]):[0-5][0-9]", value):
+        return value
+    print(f"{key} = {value}: use a time like 23:00; using {default}", flush=True)
     return default
 
 def rotation(name, path=CONFIG_FILE):
@@ -57,49 +91,35 @@ def rotation(name, path=CONFIG_FILE):
         return 0
     return degrees // 90
 
-SECTIONS = ("general", "rotate")
-
 def check_config(path=CONFIG_FILE):
-    """Avvisi per le righe che il programma ignora: sezioni sconosciute, vecchio <nome>_rotate"""
+    """Avvisi per le righe che il programma ignora o non capisce"""
+    sections = parse_config(path)
     warnings = []
-    if not os.path.exists(path):
-        return warnings
-    current = "general"
-    with open(path, "r") as f:
-        for line in f:
-            line = line.strip()
-            if line.startswith("[") and line.endswith("]"):
-                current = line[1:-1].strip().lower()
-                if current not in SECTIONS:
-                    warnings.append(f"{path}: section [{current}] is ignored (use [general] or [rotate])")
-                continue
-            if current == "general" and "=" in line and not line.startswith("#"):
-                key = line.split("=", 1)[0].strip()
-                if key.endswith("_rotate"):
-                    warnings.append(f"{path}: {key} is ignored, rotation now goes in [rotate] in degrees")
-                if key == "night_mode":
-                    value = line.split("=", 1)[1].strip()
-                    if value not in NIGHT_MODES:
-                        warnings.append(f"{path}: night_mode = {value} is not off or dim, using off")
+    for key, value in sections["general"].items():
+        if key.endswith("_rotate"):
+            warnings.append(f"{path}: {key} is ignored, rotation now goes in [rotate] in degrees")
+        if key == "night_mode" and value not in NIGHT_MODES:
+            warnings.append(f"{path}: night_mode = {value} is not off or dim, using off")
+    for name in sections:
+        if name not in SECTIONS:
+            warnings.append(f"{path}: section [{name}] is ignored (use [general] or [rotate])")
     return warnings
 
-INFO_TIME = int(read_config("info_time", 60))
-SCREENSAVER_TIME = int(read_config("screensaver_time", 30))
-NIGHT_OFF = read_config("night_off", "23:00")
-NIGHT_ON = read_config("night_on", "07:00")
-CONTRAST_DAY = int(read_config("contrast_day", 110))
-CONTRAST_NIGHT = int(read_config("contrast_night", 0))
+INFO_TIME = config_int("info_time", 60, 1, 86400)
+SCREENSAVER_TIME = config_int("screensaver_time", 30, 1, 86400)
+NIGHT_OFF = config_time("night_off", "23:00")
+NIGHT_ON = config_time("night_on", "07:00")
+CONTRAST_NIGHT = config_int("contrast_night", 0, 0, 255)
 NIGHT_MODE = read_config("night_mode", "off")
 
 # --- Global screensaver process ---
 current_screensaver = None
 
 def start_info(dim=False):
+    """Di giorno il contrasto è quello di kvmd-oled; di notte in dim si abbassa"""
     os.system(f"systemctl start {INFO_SERVICE} 2>/dev/null")
     if dim:
         dim_phase_start()
-    else:
-        fade(CONTRAST_DAY)
 
 def stop_info():
     os.system(f"systemctl stop {INFO_SERVICE} 2>/dev/null")
@@ -200,7 +220,6 @@ def signal_handler(sig, frame):
     stop_info()
     stop_screensaver()
     remove_night_dropin()
-    fade(CONTRAST_DAY)
     exit(0)
 
 def now_hhmm():
@@ -247,10 +266,9 @@ def run_cycle(dim=False):
     scripts = [
         f for f in ANIM_DIR.glob("*.py")
         if f.name not in BLACKLIST
-    ]    
+    ]
     if not scripts:
         return
-    #scr = scripts[int(time.time()) % len(scripts)]
     scr = random.choice(scripts)
 
     # Rotazione opzionale

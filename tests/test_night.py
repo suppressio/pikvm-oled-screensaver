@@ -99,6 +99,9 @@ class MainLoopTest(OledTestCase):
 
         with mock.patch.object(oled_manager, "is_night", fake_is_night), \
              mock.patch.object(oled_manager, "signal"), \
+             mock.patch.object(oled_manager, "check_config", return_value=[]), \
+             mock.patch.object(oled_manager, "clean_stale_dropin"), \
+             mock.patch.object(oled_manager, "NIGHT_MODE", "off"), \
              mock.patch.object(oled_manager.time, "sleep"), \
              mock.patch.object(oled_manager, "enter_night", lambda: events.append("enter")), \
              mock.patch.object(oled_manager, "leave_night", lambda: events.append("leave")), \
