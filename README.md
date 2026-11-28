@@ -2,10 +2,10 @@
 
 # PiKVM OLED screensaver
 
-A screensaver for the small OLED display of a [PiKVM](https://pikvm.org): it alternates the usual PiKVM information screen with a random animation, so the same pixels are not lit all day, and dims the display at night.
+A screensaver for the small OLED display of a [PiKVM](https://pikvm.org): it alternates the usual PiKVM information screen with a random animation, so the same pixels are not lit all day, and turns the display off at night.
 
 - Alternates the PiKVM info screen (60 s) and a random animation (30 s); both times can be changed.
-- Night hours with their own contrast (by default the contrast drops to the minimum from 23:00 to 07:00).
+- Night hours with the display off (by default from 23:00 to 07:00).
 - Three animations included (bouncing squares, orbiting dots, rain grid); more can be downloaded from the [luma.oled examples](https://github.com/sadotn/luma.oled.examples).
 - Optional rotation per animation.
 
@@ -36,7 +36,6 @@ Optional file `/etc/oled-screensaver.conf`, one `key = value` per line (`#` for 
 | `night_off` | `23:00` | start of the night |
 | `night_on` | `07:00` | end of the night |
 | `contrast_day` | `110` | daytime contrast (0–255) |
-| `contrast_night` | `0` | night contrast (0 = minimum) |
 | `<animation>_rotate` | `0` | rotation of one animation, e.g. `rain_grid_rotate = 2` (0–3, steps of 90°) |
 
 The file is read when the service starts: `systemctl restart oled-manager` after a change.

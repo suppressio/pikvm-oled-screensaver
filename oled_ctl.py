@@ -1,15 +1,14 @@
 # utils/oled_ctl.py
 import time
 
-# Import relativo verso demo_opts nella cartella animations
-from animations.demo_opts import get_device
-
 _device = None
 
 def device():
     """Restituisce l'istanza del dispositivo OLED"""
     global _device
     if _device is None:
+        # Import qui: demo_opts esiste solo sul PiKVM (lo scarica install.sh)
+        from animations.demo_opts import get_device
         _device = get_device()
     return _device
 

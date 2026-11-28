@@ -7,7 +7,7 @@ import signal
 import os
 import random
 from pathlib import Path
-from oled_ctl import fade
+from oled_ctl import clear, device, fade
 from datetime import datetime
 
 # --- Config ---
@@ -35,7 +35,6 @@ SCREENSAVER_TIME = int(read_config("screensaver_time", 30))
 NIGHT_OFF = read_config("night_off", "23:00")
 NIGHT_ON = read_config("night_on", "07:00")
 CONTRAST_DAY = int(read_config("contrast_day", 110))
-CONTRAST_NIGHT = int(read_config("contrast_night", 0))
 
 # --- Global screensaver process ---
 current_screensaver = None
@@ -62,10 +61,23 @@ def stop_screensaver():
         except subprocess.TimeoutExpired:
             current_screensaver.kill()
         current_screensaver = None
+    # SIGTERM salta l'atexit di luma: senza clear() resta acceso l'ultimo frame
+    clear()
 
-def is_night():
-    now = datetime.now().strftime("%H:%M")
-    return now > NIGHT_OFF or now < NIGHT_ON
+def is_night(now, night_off, night_on):
+    """now, night_off, night_on come "HH:MM"; la notte inizia a night_off"""
+    if night_off <= night_on:
+        return night_off <= now < night_on
+    return now >= night_off or now < night_on
+
+def enter_night():
+    """Pulisce e spegne il display (contrasto 0 non basta: i pixel restano accesi)"""
+    stop_info()
+    stop_screensaver()
+    device().hide()
+
+def leave_night():
+    device().show()
 
 def signal_handler(sig, frame):
     stop_info()
@@ -73,16 +85,27 @@ def signal_handler(sig, frame):
     fade(CONTRAST_DAY)
     exit(0)
 
-signal.signal(signal.SIGINT, signal_handler)
-signal.signal(signal.SIGTERM, signal_handler)
+def now_hhmm():
+    return datetime.now().strftime("%H:%M")
 
-# --- Main loop ---
-while True:
-    if is_night():
-        fade(CONTRAST_NIGHT)
-        time.sleep(60)
-        continue
+def main():
+    signal.signal(signal.SIGINT, signal_handler)
+    signal.signal(signal.SIGTERM, signal_handler)
+    night = False
+    while True:
+        if is_night(now_hhmm(), NIGHT_OFF, NIGHT_ON):
+            if not night:
+                enter_night()
+                night = True
+            time.sleep(60)
+            continue
+        if night:
+            leave_night()
+            night = False
+        run_cycle()
 
+def run_cycle():
+    """Un giro di giorno: info KVM, poi uno screensaver a caso"""
     # Mostra info KVM
     start_info()
     time.sleep(INFO_TIME)
@@ -94,7 +117,7 @@ while True:
         if f.name not in BLACKLIST
     ]    
     if not scripts:
-        continue
+        return
     #scr = scripts[int(time.time()) % len(scripts)]
     scr = random.choice(scripts)
 
@@ -106,3 +129,5 @@ while True:
     time.sleep(SCREENSAVER_TIME)
     stop_screensaver()
 
+if __name__ == "__main__":
+    main()
