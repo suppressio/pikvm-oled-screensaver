@@ -21,7 +21,10 @@ NIGHT_MODES = ("off", "dim")
 # Registri SSD130x: il solo contrasto abbassa poco, pre-charge e VCOMH scuriscono davvero
 DIM_PRECHARGE = 0x22
 DIM_VCOMH = 0x20
-DIM_DELAY = 3  # secondi: kvmd-oled e le animazioni all'avvio reinizializzano il display
+# kvmd-oled e ogni animazione all'avvio reinizializzano il display (registri di default):
+# nei primi DIM_WINDOW secondi di ogni fase i valori notturni si riscrivono ogni DIM_STEP
+DIM_WINDOW = 6
+DIM_STEP = 0.5
 
 # --- Lettura config ---
 def read_config(key, default=None, section="general", path=CONFIG_FILE):
@@ -94,8 +97,7 @@ current_screensaver = None
 def start_info(dim=False):
     os.system(f"systemctl start {INFO_SERVICE} 2>/dev/null")
     if dim:
-        time.sleep(DIM_DELAY)
-        apply_dim()
+        dim_phase_start()
     else:
         fade(CONTRAST_DAY)
 
@@ -125,7 +127,13 @@ def apply_dim():
     d = device()
     d.command(0xD9, DIM_PRECHARGE)
     d.command(0xDB, DIM_VCOMH)
-    d.contrast(CONTRAST_NIGHT)
+    d.contrast(max(0, min(255, CONTRAST_NIGHT)))
+
+def dim_phase_start():
+    """Riscrive i valori notturni finché l'init di kvmd-oled o dell'animazione è passato"""
+    for _ in range(int(DIM_WINDOW / DIM_STEP)):
+        time.sleep(DIM_STEP)
+        apply_dim()
 
 def exec_start_argv(show_output):
     """argv[] dall'output di `systemctl show -p ExecStart --value`"""
@@ -155,9 +163,17 @@ def install_night_dropin(contrast):
     os.system("systemctl daemon-reload")
 
 def remove_night_dropin():
+    """Al mattino pre-charge e VCOMH tornano di default con l'init della fase successiva"""
     if DROPIN.exists():
         DROPIN.unlink()
         os.system("systemctl daemon-reload")
+        return True
+    return False
+
+def clean_stale_dropin():
+    """Drop-in rimasto da un'uscita brusca: kvmd-oled potrebbe girare ancora col contrasto notturno"""
+    if remove_night_dropin():
+        stop_info()
 
 def minutes(hhmm):
     """ "7:00" o "07:00" -> minuti dalla mezzanotte"""
@@ -196,7 +212,7 @@ def main():
     signal.signal(signal.SIGINT, signal_handler)
     signal.signal(signal.SIGTERM, signal_handler)
     dim = NIGHT_MODE == "dim"
-    remove_night_dropin()  # rimasto da un'uscita brusca durante la notte
+    clean_stale_dropin()
     night = False
     while True:
         if is_night(now_hhmm(), NIGHT_OFF, NIGHT_ON):
@@ -224,7 +240,7 @@ def run_cycle(dim=False):
     """Un giro: info KVM, poi uno screensaver a caso; dim = luminosità notturna"""
     # Mostra info KVM
     start_info(dim)
-    time.sleep(INFO_TIME)
+    time.sleep(max(0, INFO_TIME - DIM_WINDOW) if dim else INFO_TIME)
     stop_info()
 
     # Sceglie uno screensaver casuale
@@ -243,9 +259,8 @@ def run_cycle(dim=False):
     # Lancia screensaver
     launch_screensaver(scr, rotate_val)
     if dim:
-        time.sleep(DIM_DELAY)
-        apply_dim()
-    time.sleep(SCREENSAVER_TIME)
+        dim_phase_start()
+    time.sleep(max(0, SCREENSAVER_TIME - DIM_WINDOW) if dim else SCREENSAVER_TIME)
     stop_screensaver()
 
 if __name__ == "__main__":
