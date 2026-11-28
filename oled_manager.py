@@ -26,7 +26,7 @@ def read_config(key, default=None, section="general", path=CONFIG_FILE):
         for line in f:
             line = line.strip()
             if line.startswith("[") and line.endswith("]"):
-                current = line[1:-1].strip()
+                current = line[1:-1].strip().lower()
                 continue
             if not line or line.startswith("#") or "=" not in line:
                 continue
@@ -43,9 +43,31 @@ def rotation(name, path=CONFIG_FILE):
     except ValueError:
         degrees = -1
     if degrees not in (0, 90, 180, 270):
-        print(f"[rotate] {name} = {value}: use 0, 90, 180 or 270; using 0")
+        print(f"[rotate] {name} = {value}: use 0, 90, 180 or 270; using 0", flush=True)
         return 0
     return degrees // 90
+
+SECTIONS = ("general", "rotate")
+
+def check_config(path=CONFIG_FILE):
+    """Avvisi per le righe che il programma ignora: sezioni sconosciute, vecchio <nome>_rotate"""
+    warnings = []
+    if not os.path.exists(path):
+        return warnings
+    current = "general"
+    with open(path, "r") as f:
+        for line in f:
+            line = line.strip()
+            if line.startswith("[") and line.endswith("]"):
+                current = line[1:-1].strip().lower()
+                if current not in SECTIONS:
+                    warnings.append(f"{path}: section [{current}] is ignored (use [general] or [rotate])")
+                continue
+            if current == "general" and "=" in line and not line.startswith("#"):
+                key = line.split("=", 1)[0].strip()
+                if key.endswith("_rotate"):
+                    warnings.append(f"{path}: {key} is ignored, rotation now goes in [rotate] in degrees")
+    return warnings
 
 INFO_TIME = int(read_config("info_time", 60))
 SCREENSAVER_TIME = int(read_config("screensaver_time", 30))
@@ -112,6 +134,8 @@ def now_hhmm():
     return datetime.now().strftime("%H:%M")
 
 def main():
+    for warning in check_config():
+        print(warning, flush=True)
     signal.signal(signal.SIGINT, signal_handler)
     signal.signal(signal.SIGTERM, signal_handler)
     night = False

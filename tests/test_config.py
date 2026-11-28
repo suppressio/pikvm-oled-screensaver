@@ -57,5 +57,29 @@ class RotationTest(ConfigTestCase):
         self.assertEqual(rot("invaders", path=self.path), 0)
 
 
+    def test_non_numeric_is_zero(self):
+        self.path.write_text("[rotate]\nmatrix = up\n")
+        self.assertEqual(oled_manager.rotation("matrix", path=self.path), 0)
+
+    def test_section_name_ignores_case_and_spaces(self):
+        self.path.write_text("[ Rotate ]\nmatrix = 180\n")
+        self.assertEqual(oled_manager.rotation("matrix", path=self.path), 2)
+
+
+class CheckConfigTest(ConfigTestCase):
+    def test_valid_file_has_no_warnings(self):
+        self.assertEqual(oled_manager.check_config(self.path), [])
+
+    def test_unknown_section_and_old_rotate_syntax_are_reported(self):
+        self.path.write_text("matrix_rotate = 2\n[display]\ninfo_time = 15\n")
+        warnings = oled_manager.check_config(self.path)
+        self.assertEqual(len(warnings), 2)
+        self.assertIn("matrix_rotate", warnings[0])
+        self.assertIn("[display]", warnings[1])
+
+    def test_missing_file_has_no_warnings(self):
+        self.assertEqual(oled_manager.check_config(self.path.with_name("missing.conf")), [])
+
+
 if __name__ == "__main__":
     unittest.main()

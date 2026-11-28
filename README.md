@@ -47,7 +47,9 @@ night_off = 23:00
 matrix = 180
 ```
 
-The file is read when the service starts: `systemctl restart oled-manager` after a change.
+The key in `[rotate]` is the animation's file name without `.py`. Up to v0.2 rotation was `<animation>_rotate = 0..3`: that syntax and unknown sections are now ignored, with a warning in the journal at start-up.
+
+The file is read when the service starts (`[rotate]` at every animation): `systemctl restart oled-manager` after a change.
 
 ## Uninstall
 
