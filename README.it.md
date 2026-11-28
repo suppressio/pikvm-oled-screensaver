@@ -2,10 +2,10 @@
 
 # PiKVM OLED screensaver
 
-Uno screensaver per il piccolo display OLED di un [PiKVM](https://pikvm.org): alterna la solita schermata informativa di PiKVM a un'animazione casuale, così non restano accesi tutto il giorno gli stessi pixel, e di notte spegne il display.
+Uno screensaver per il piccolo display OLED di un [PiKVM](https://pikvm.org): alterna la solita schermata informativa di PiKVM a un'animazione casuale, così non restano accesi tutto il giorno gli stessi pixel, e di notte spegne il display o continua il ciclo, molto attenuato.
 
 - Alterna la schermata info di PiKVM (60 s) e un'animazione casuale (30 s); entrambi i tempi si possono cambiare.
-- Ore notturne con il display spento (di default dalle 23:00 alle 07:00).
+- Ore notturne (di default dalle 23:00 alle 07:00) con il display spento, oppure con il solito ciclo a luminosità notturna.
 - Tre animazioni incluse (quadrati che rimbalzano, punti in orbita, pioggia su griglia); altre si possono scaricare dagli [esempi di luma.oled](https://github.com/sadotn/luma.oled.examples).
 - Rotazione facoltativa per ogni animazione.
 
@@ -36,9 +36,24 @@ File facoltativo `/etc/oled-screensaver.conf`, una `chiave = valore` per riga (`
 | `night_off` | `23:00` | inizio della notte |
 | `night_on` | `07:00` | fine della notte (uguale a `night_off`: niente notte) |
 | `contrast_day` | `110` | contrasto di giorno (0–255) |
-| `<animazione>_rotate` | `0` | rotazione di una singola animazione, es. `rain_grid_rotate = 2` (0–3, passi di 90°) |
+| `night_mode` | `off` | di notte: `off` spegne il display, `dim` continua il ciclo a luminosità notturna |
+| `contrast_night` | `0` | contrasto di notte con `night_mode = dim` (0–255) |
 
-Il file viene letto all'avvio del servizio: dopo una modifica, `systemctl restart oled-manager`.
+Con `night_mode = dim` il solo contrasto abbassa pochissimo un display SSD130x, quindi di notte il programma abbassa anche i suoi registri di pre-charge e VCOMH. La schermata informativa di PiKVM reimposta il suo contrasto a ogni ridisegno: di notte `kvmd-oled` viene riavviato con `--contrast <contrast_night>` tramite un drop-in temporaneo in `/run/systemd/system/kvmd-oled.service.d/`, tolto al mattino (e a ogni avvio del servizio). Il drop-in nasce dall'`ExecStart` attuale, quindi le personalizzazioni semplici (opzioni in più) restano valide; i prefissi di systemd come `-` e gli argomenti con spazi o `%` no. All'inizio di ogni fase il display può restare luminoso fino a mezzo secondo: `kvmd-oled` e ogni animazione lo reimpostano quando partono.
+
+Queste chiavi vanno in cima al file o in una sezione `[general]`. La rotazione di ogni animazione va in una sezione `[rotate]`, in gradi (`0`, `90`, `180`, `270`; ogni altro valore finisce nel log e vale `0`):
+
+```ini
+[general]
+night_off = 23:00
+
+[rotate]
+matrix = 180
+```
+
+La chiave in `[rotate]` è il nome del file dell'animazione senza `.py`. Fino alla v0.2 la rotazione era `<animazione>_rotate = 0..3`: quella sintassi e le sezioni sconosciute ora vengono ignorate, con un avviso nel journal all'avvio.
+
+Il file viene letto all'avvio del servizio (`[rotate]` a ogni animazione): dopo una modifica, `systemctl restart oled-manager`.
 
 ## Disinstallazione
 
