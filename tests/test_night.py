@@ -76,13 +76,6 @@ class StopScreensaverTest(OledTestCase):
         self.assertIn("clear", self.dev.calls)
 
 
-class SetContrastTest(OledTestCase):
-    def test_out_of_range_is_clamped(self):
-        oled_ctl.set_contrast(300)
-        oled_ctl.set_contrast(-5)
-        self.assertEqual(self.dev.calls, [("contrast", 255), ("contrast", 0)])
-
-
 class NightTransitionTest(OledTestCase):
     def test_enter_night_clears_and_switches_off(self):
         oled_manager.enter_night()

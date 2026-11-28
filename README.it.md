@@ -35,9 +35,10 @@ File facoltativo `/etc/oled-screensaver.conf`, una `chiave = valore` per riga (`
 | `screensaver_time` | `30` | secondi di animazione |
 | `night_off` | `23:00` | inizio della notte |
 | `night_on` | `07:00` | fine della notte (uguale a `night_off`: niente notte) |
-| `contrast_day` | `110` | contrasto di giorno (0–255) |
 | `night_mode` | `off` | di notte: `off` spegne il display, `dim` continua il ciclo a luminosità notturna |
 | `contrast_night` | `0` | contrasto di notte con `night_mode = dim` (0–255) |
+
+Di giorno la luminosità è quella di PiKVM (`oled.contrast` nella configurazione di kvmd). Fino alla v0.3 c'era una chiave `contrast_day`: non aveva effetto ed è stata tolta.
 
 Con `night_mode = dim` il solo contrasto abbassa pochissimo un display SSD130x, quindi di notte il programma abbassa anche i suoi registri di pre-charge e VCOMH. La schermata informativa di PiKVM reimposta il suo contrasto a ogni ridisegno: di notte `kvmd-oled` viene riavviato con `--contrast <contrast_night>` tramite un drop-in temporaneo in `/run/systemd/system/kvmd-oled.service.d/`, tolto al mattino (e a ogni avvio del servizio). Il drop-in nasce dall'`ExecStart` attuale, quindi le personalizzazioni semplici (opzioni in più) restano valide; i prefissi di systemd come `-` e gli argomenti con spazi o `%` no. All'inizio di ogni fase il display può restare luminoso fino a mezzo secondo: `kvmd-oled` e ogni animazione lo reimpostano quando partono.
 
