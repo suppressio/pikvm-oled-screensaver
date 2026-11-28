@@ -103,16 +103,16 @@ class DimCycleTest(DimTestCase):
         with mock.patch.object(oled_manager, "ANIM_DIR", Path(__file__).parent.parent / "animations"), \
              mock.patch.object(oled_manager.subprocess, "Popen", return_value=FakeProcess()), \
              mock.patch.object(oled_manager, "dim_phase_start") as dim_phase_start, \
-             mock.patch.object(oled_manager, "fade") as fade:
+             mock.patch.object(oled_manager, "set_contrast") as set_contrast:
             oled_manager.run_cycle(dim=True)
         self.assertEqual(dim_phase_start.call_count, 2)
-        fade.assert_not_called()
+        set_contrast.assert_not_called()
 
     def test_day_cycle_does_not_dim(self):
         with mock.patch.object(oled_manager, "ANIM_DIR", Path(__file__).parent.parent / "animations"), \
              mock.patch.object(oled_manager.subprocess, "Popen", return_value=FakeProcess()), \
              mock.patch.object(oled_manager, "dim_phase_start") as dim_phase_start, \
-             mock.patch.object(oled_manager, "fade"):
+             mock.patch.object(oled_manager, "set_contrast"):
             oled_manager.run_cycle()
         dim_phase_start.assert_not_called()
 

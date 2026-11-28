@@ -7,7 +7,7 @@ import signal
 import os
 import random
 from pathlib import Path
-from oled_ctl import clear, device, fade
+from oled_ctl import clear, device, set_contrast
 from datetime import datetime
 
 # --- Config ---
@@ -99,7 +99,7 @@ def start_info(dim=False):
     if dim:
         dim_phase_start()
     else:
-        fade(CONTRAST_DAY)
+        set_contrast(CONTRAST_DAY)
 
 def stop_info():
     os.system(f"systemctl stop {INFO_SERVICE} 2>/dev/null")
@@ -200,7 +200,7 @@ def signal_handler(sig, frame):
     stop_info()
     stop_screensaver()
     remove_night_dropin()
-    fade(CONTRAST_DAY)
+    set_contrast(CONTRAST_DAY)
     exit(0)
 
 def now_hhmm():
@@ -247,10 +247,9 @@ def run_cycle(dim=False):
     scripts = [
         f for f in ANIM_DIR.glob("*.py")
         if f.name not in BLACKLIST
-    ]    
+    ]
     if not scripts:
         return
-    #scr = scripts[int(time.time()) % len(scripts)]
     scr = random.choice(scripts)
 
     # Rotazione opzionale
