@@ -1,3 +1,5 @@
+import contextlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -79,6 +81,46 @@ class CheckConfigTest(ConfigTestCase):
 
     def test_missing_file_has_no_warnings(self):
         self.assertEqual(oled_manager.check_config(self.path.with_name("missing.conf")), [])
+
+
+class InlineCommentTest(ConfigTestCase):
+    def test_inline_comment_is_ignored(self):
+        self.path.write_text("info_time = 15  # seconds\n[rotate]\nmatrix = 270 # up\n")
+        self.assertEqual(oled_manager.read_config("info_time", path=self.path), "15")
+        self.assertEqual(oled_manager.rotation("matrix", path=self.path), 3)
+
+
+class TypedConfigTest(ConfigTestCase):
+    def read(self, func, text, *args):
+        self.path.write_text(text)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            value = func(*args, path=self.path)
+        return value, out.getvalue()
+
+    def test_valid_int(self):
+        value, log = self.read(oled_manager.config_int, "info_time = 15\n", "info_time", 60, 1, 3600)
+        self.assertEqual((value, log), (15, ""))
+
+    def test_invalid_int_uses_default_and_warns(self):
+        for text in ("info_time = abc\n", "info_time = -5\n", "info_time = 99999\n"):
+            value, log = self.read(oled_manager.config_int, text, "info_time", 60, 1, 3600)
+            self.assertEqual(value, 60, text)
+            self.assertIn("info_time", log)
+
+    def test_missing_int_uses_default_silently(self):
+        value, log = self.read(oled_manager.config_int, "", "info_time", 60, 1, 3600)
+        self.assertEqual((value, log), (60, ""))
+
+    def test_valid_time(self):
+        value, log = self.read(oled_manager.config_time, "night_on = 7:00\n", "night_on", "07:00")
+        self.assertEqual((value, log), ("7:00", ""))
+
+    def test_invalid_time_uses_default_and_warns(self):
+        for text in ("night_on = 7\n", "night_on = 7.00\n", "night_on = 25:00\n", "night_on = 7:61\n"):
+            value, log = self.read(oled_manager.config_time, text, "night_on", "07:00")
+            self.assertEqual(value, "07:00", text)
+            self.assertIn("night_on", log)
 
 
 if __name__ == "__main__":

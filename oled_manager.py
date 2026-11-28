@@ -6,6 +6,7 @@ import time
 import signal
 import os
 import random
+import re
 from pathlib import Path
 from oled_ctl import clear, device, set_contrast
 from datetime import datetime
@@ -46,12 +47,37 @@ def parse_config(path=CONFIG_FILE):
             if not line or line.startswith("#") or "=" not in line:
                 continue
             k, v = line.split("=", 1)
+            v = re.split(r"\s#", v, maxsplit=1)[0]  # commento in linea: "15  # secondi"
             sections[current].setdefault(k.strip(), v.strip())
     return sections
 
 def read_config(key, default=None, section="general", path=CONFIG_FILE):
     """Valore di key nella sezione, o default"""
     return parse_config(path).get(section, {}).get(key, default)
+
+def config_int(key, default, lo, hi, path=CONFIG_FILE):
+    """Intero fra lo e hi; un valore non valido va nel log e vale il default"""
+    value = read_config(key, None, path=path)
+    if value is None:
+        return default
+    try:
+        number = int(value)
+    except ValueError:
+        number = None
+    if number is None or not lo <= number <= hi:
+        print(f"{key} = {value}: use a number from {lo} to {hi}; using {default}", flush=True)
+        return default
+    return number
+
+def config_time(key, default, path=CONFIG_FILE):
+    """Orario "H:MM"; un valore non valido va nel log e vale il default"""
+    value = read_config(key, None, path=path)
+    if value is None:
+        return default
+    if re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", value):
+        return value
+    print(f"{key} = {value}: use a time like 23:00; using {default}", flush=True)
+    return default
 
 def rotation(name, path=CONFIG_FILE):
     """Rotazione dell'animazione da [rotate] in gradi -> passo luma 0..3"""
@@ -79,12 +105,12 @@ def check_config(path=CONFIG_FILE):
             warnings.append(f"{path}: section [{name}] is ignored (use [general] or [rotate])")
     return warnings
 
-INFO_TIME = int(read_config("info_time", 60))
-SCREENSAVER_TIME = int(read_config("screensaver_time", 30))
-NIGHT_OFF = read_config("night_off", "23:00")
-NIGHT_ON = read_config("night_on", "07:00")
-CONTRAST_DAY = int(read_config("contrast_day", 110))
-CONTRAST_NIGHT = int(read_config("contrast_night", 0))
+INFO_TIME = config_int("info_time", 60, 1, 86400)
+SCREENSAVER_TIME = config_int("screensaver_time", 30, 1, 86400)
+NIGHT_OFF = config_time("night_off", "23:00")
+NIGHT_ON = config_time("night_on", "07:00")
+CONTRAST_DAY = config_int("contrast_day", 110, 0, 255)
+CONTRAST_NIGHT = config_int("contrast_night", 0, 0, 255)
 NIGHT_MODE = read_config("night_mode", "off")
 
 # --- Global screensaver process ---
