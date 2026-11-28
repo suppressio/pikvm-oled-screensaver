@@ -39,7 +39,8 @@ def parse_config(path=CONFIG_FILE):
     current = "general"
     with open(path, "r") as f:
         for line in f:
-            line = line.strip()
+            # commento in fondo alla riga: "15  # secondi", "[rotate]  # gradi"
+            line = re.split(r"\s#", line.strip(), maxsplit=1)[0].strip()
             if line.startswith("[") and line.endswith("]"):
                 current = line[1:-1].strip().lower()
                 sections.setdefault(current, {})
@@ -47,7 +48,6 @@ def parse_config(path=CONFIG_FILE):
             if not line or line.startswith("#") or "=" not in line:
                 continue
             k, v = line.split("=", 1)
-            v = re.split(r"\s#", v, maxsplit=1)[0]  # commento in linea: "15  # secondi"
             sections[current].setdefault(k.strip(), v.strip())
     return sections
 
@@ -74,7 +74,7 @@ def config_time(key, default, path=CONFIG_FILE):
     value = read_config(key, None, path=path)
     if value is None:
         return default
-    if re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", value):
+    if re.fullmatch(r"([01]?[0-9]|2[0-3]):[0-5][0-9]", value):
         return value
     print(f"{key} = {value}: use a time like 23:00; using {default}", flush=True)
     return default

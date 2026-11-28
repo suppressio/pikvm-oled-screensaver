@@ -89,6 +89,15 @@ class InlineCommentTest(ConfigTestCase):
         self.assertEqual(oled_manager.read_config("info_time", path=self.path), "15")
         self.assertEqual(oled_manager.rotation("matrix", path=self.path), 3)
 
+    def test_comment_after_a_section_header(self):
+        self.path.write_text("[rotate]  # degrees\nmatrix = 180\n")
+        self.assertEqual(oled_manager.rotation("matrix", path=self.path), 2)
+        self.assertEqual(oled_manager.check_config(self.path), [])
+
+    def test_tab_before_comment(self):
+        self.path.write_text("info_time = 15\t# s\n")
+        self.assertEqual(oled_manager.read_config("info_time", path=self.path), "15")
+
 
 class TypedConfigTest(ConfigTestCase):
     def read(self, func, text, *args):
@@ -117,7 +126,8 @@ class TypedConfigTest(ConfigTestCase):
         self.assertEqual((value, log), ("7:00", ""))
 
     def test_invalid_time_uses_default_and_warns(self):
-        for text in ("night_on = 7\n", "night_on = 7.00\n", "night_on = 25:00\n", "night_on = 7:61\n"):
+        for text in ("night_on = 7\n", "night_on = 7.00\n", "night_on = 25:00\n", "night_on = 7:61\n",
+                     "night_on = \uff17:00\n"):
             value, log = self.read(oled_manager.config_time, text, "night_on", "07:00")
             self.assertEqual(value, "07:00", text)
             self.assertIn("night_on", log)
